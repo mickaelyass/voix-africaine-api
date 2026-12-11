@@ -60,6 +60,7 @@ Modèle commenté : `.env.example`.
 | `MONGO`, `MONGO_DB_NAME` | Connexion MongoDB (ex. `mongodb://localhost:27017`, `voix_africaine`) |
 | `DEFAULT_ADMIN_EMAIL` / `DEFAULT_ADMIN_PASSWORD` / `DEFAULT_ADMIN_FULL_NAME` | Compte admin créé au premier lancement — **choisir ses propres valeurs** |
 | `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | Upload audio |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Connexion Google OAuth |
 | `RATE_LIMIT_*`, `LOG_LEVEL`, `LOG_FORMAT`, `MAX_AUDIO_UPLOAD_MB` | Sécurité / logs / upload (voir `.env.example`) |
 
 > ⚠️ Utiliser un **domaine email valide** : les domaines réservés (`*.local`,
@@ -94,6 +95,8 @@ env/bin/python -m scripts.test_audio_flow   # upload → Cloudinary → suppress
 | Route | Description |
 |-------|-------------|
 | `/auth` | `POST /register`, `POST /token`, `GET /me`, `GET /{user_id}`, … |
+| `/auth/google/login` | Rediriger vers l'écran de consentement Google |
+| `/auth/google/callback` | Callback Google OAuth pour se connecter |
 | `/livres` | CRUD livres, `GET /public/` paginé |
 | `/chapitres` | CRUD chapitres, upload / validation / suppression d'audio |
 | `/lectures` | traçage des écoutes (`POST /`, `GET /user/{user_id}`) |

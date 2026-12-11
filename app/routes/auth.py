@@ -1,5 +1,6 @@
 import logging
 import time
+import urllib.parse
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -90,10 +91,152 @@ async def read_users_me(current_user: dict = Depends(get_current_active_user)):
 @router.post("/google-auth")
 
 async def google_auth_route(token: str):
-    # Implémentation Google OAuth
+    # Implémentation Google OAuth (à compléter)
      pass
 
-@router.get("/",response_model=list[UserPublic])
+
+@router.get("/google/login")
+async def google_login(request: Request):
+    """Redirige l'utilisateur vers l'écran de consentement Google."""
+    from app.config import settings
+
+    client_id = settings.GOOGLE_CLIENT_ID
+    client_secret = settings.GOOGLE_CLIENT_SECRET
+
+    if not client_id or not client_secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Configuration Google OAuth incomplète : renseignez GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET.",
+        )
+
+    # Construire l'URL d'autorisation Google
+    redirect_uri = str(request.url_for("google_callback"))
+    auth_params = {
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": "openid profile email",
+        "access_type": "offline",
+        "prompt": "select_account",
+    }
+
+    auth_url = "https://accounts.google.com/o/oauth2/auth?" + urllib.parse.urlencode(auth_params)
+
+    return {"authorization_url": auth_url}
+
+
+@router.get("/google/callback")
+async def google_callback(request: Request):
+    """Callback Google : échange le code d'autorisation contre un token et connecte l'utilisateur."""
+    from app.config import settings
+    from app.database import db
+    from app.auth_utils import create_access_token
+    from datetime import timedelta
+    import httpx
+
+    client_id = settings.GOOGLE_CLIENT_ID
+    client_secret = settings.GOOGLE_CLIENT_SECRET
+
+    if not client_id or not client_secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Configuration Google OAuth incomplète.",
+        )
+
+    # Récupérer le code d'autorisation
+    code = request.query_params.get("code")
+
+    if not code:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Code d'autorisation Google manquant.",
+        )
+
+    # Échanger le code contre des tokens
+    token_params = {
+        "code": code,
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "redirect_uri": str(request.url_for("google_callback")),
+        "grant_type": "authorization_code",
+    }
+
+    token_response = await httpx.AsyncClient().post(
+        "https://oauth2.googleapis.com/token",
+        data=token_params,
+    )
+
+    if token_response.status_code != 200:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Échec de l'échange du token Google.",
+        )
+
+    token_data = token_response.json()
+    access_token = token_data.get("access_token")
+
+    # Récupérer les informations de l'utilisateur Google
+    userinfo_response = await httpx.AsyncClient().get(
+        "https://www.googleapis.com/oauth2/v2/userinfo",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    if userinfo_response.status_code != 200:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Impossible de récupérer les informations utilisateur Google.",
+        )
+
+    user_info = userinfo_response.json()
+    email = user_info.get("email")
+    full_name = user_info.get("name", "Utilisateur Google")
+
+    if not email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Aucune adresse email fournie par Google.",
+        )
+
+    # Vérifier si l'utilisateur existe déjà
+    user = await db["users"].find_one({"email": email})
+
+    if not user:
+        # Créer un nouveau compte utilisateur
+        user_dict = {
+            "email": email,
+            "full_name": full_name,
+            "hashed_password": "",  # Pas de mot de passe pour login Google-only
+            "disabled": False,
+            "role": "user",
+            "google_id": user_info.get("id"),
+        }
+        result = await db["users"].insert_one(user_dict)
+        user = await db["users"].find_one({"_id": result.inserted_id})
+    else:
+        # Mettre à jour les infos Google si nécessaire
+        await db["users"].update_one(
+            {"_id": user["_id"]},
+            {"$set": {"google_id": user_info.get("id"), "full_name": full_name}},
+        )
+
+    # Créer un token JWT pour l'utilisateur
+    access_token_jwt = create_access_token(
+        data={"sub": str(user["_id"])},
+        expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
+
+    return {
+        "access_token": access_token_jwt,
+        "token_type": "bearer",
+        "user": {
+            "id": str(user["_id"]),
+            "email": user["email"],
+            "full_name": user["full_name"],
+            "role": user.get("role", "user"),
+        },
+    }
+
+@router.get("/api",response_model=list[UserPublic])
 async def alluser(current_user: dict = Depends(require_admin)):
     return await get_all_user()
 
