@@ -3,6 +3,7 @@ import time
 import urllib.parse
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.auth_utils import get_current_active_user, require_admin
@@ -122,7 +123,7 @@ async def google_login(request: Request):
 
     auth_url = "https://accounts.google.com/o/oauth2/auth?" + urllib.parse.urlencode(auth_params)
 
-    return {"authorization_url": auth_url}
+    return RedirectResponse(url=auth_url)
 
 
 @router.get("/google/callback")
