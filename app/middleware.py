@@ -145,6 +145,7 @@ def add_middleware(app: FastAPI):
 
         allow_origins=[
             "https://voixafricaine.netlify.app",
+            "https://voix-africaine.onrender.com",
             "http://localhost:3000",
         ],
 
