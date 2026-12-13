@@ -59,7 +59,7 @@ def get_current_user_profile(user_data: dict):
         "id": str(user_data["_id"]),
         "email": user_data["email"],
         "full_name": user_data["full_name"],
-        "created_at": user_data["created_at"]
+        "created_at": user_data.get("created_at")
     }
 
 async def get_all_user() -> list[UserPublic]:
@@ -70,7 +70,7 @@ async def get_all_user() -> list[UserPublic]:
             email=user.get("email", ""),
             full_name=user.get("full_name", ""),
             role=user.get("role", "user"),
-            created_at=user["created_at"],
+            created_at=user.get("created_at"),
         )
         for user in users
     ]
@@ -102,7 +102,7 @@ async def _get_user_public_info(user_id: str) -> UserPublic:
         email=user.get("email", ""),
         full_name=user.get("full_name", ""),
         role=user.get("role", "user"),
-        created_at=user["created_at"]
+        created_at=user.get("created_at")
     )
 
 
@@ -132,7 +132,7 @@ async def get_user_full_stats(user_id: str) -> dict:
         email=user.get("email", ""),
         full_name=user.get("full_name", ""),
         role=user.get("role", "user"),
-        created_at=user["created_at"]
+        created_at=user.get("created_at")
     )
 
     # ==========================================
