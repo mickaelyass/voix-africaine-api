@@ -125,8 +125,8 @@ class Settings(BaseSettings):
 
         return (
             init_settings,
-            dotenv_settings,
-            env_settings,
+            env_settings,        # Variables Render prioritaires
+            dotenv_settings,     # .env en fallback uniquement
             file_secret_settings,
         )
 
