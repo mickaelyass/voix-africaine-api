@@ -226,16 +226,15 @@ async def google_callback(request: Request):
         expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
     )
 
-    return {
-        "access_token": access_token_jwt,
-        "token_type": "bearer",
-        "user": {
-            "id": str(user["_id"]),
-            "email": user["email"],
-            "full_name": user["full_name"],
-            "role": user.get("role", "user"),
-        },
-    }
+    frontend_url = settings.FRONTEND_URL or "https://voixafricaine.netlify.app"
+    return RedirectResponse(
+        url=(
+            f"{frontend_url}/login"
+            f"?token={access_token_jwt}"
+            f"&email={urllib.parse.quote(user['email'])}"
+            f"&name={urllib.parse.quote(user['full_name'])}"
+        )
+    )
 
 @router.get("/api",response_model=list[UserPublic])
 async def alluser(current_user: dict = Depends(require_admin)):
